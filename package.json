@@ -1,0 +1,12 @@
+{
+  "name": "island-drop",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "description": "A PUBG-inspired first-person battle-royale demo built with HTML, CSS, JavaScript and Three.js.",
+  "scripts": {
+    "start": "node serve.mjs",
+    "dev": "node serve.mjs"
+  },
+  "license": "MIT"
+}

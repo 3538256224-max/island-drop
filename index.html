@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0d0e">
+  <title>ISLAND DROP — Tactical Battle Royale (Web FPS)</title>
+  <meta name="description" content="ISLAND DROP 是一款可直接在浏览器中游玩的 PUBG 风格第一人称战术竞技 Demo。12 人单排、缩圈、搜打撤，一键空降孤岛。">
+  <meta property="og:title" content="ISLAND DROP — Tactical Battle Royale">
+  <meta property="og:description" content="Drop in. Loot up. Survive. A playable PUBG-inspired FPS demo built with Three.js.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://3538256224-max.github.io/island-drop/assets/preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23f4b83f'/%3E%3Cpath d='M15 16h8v32h-8zm13 0h10l9 32h-8l-2-8h-8l-2 8h-8l9-32zm3 17h4l-2-9z' fill='%230a0d0e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="ISLAND DROP game canvas"></canvas>
+    <div id="grain" aria-hidden="true"></div>
+    <div id="damageVignette" aria-hidden="true"></div>
+    <div id="blueVignette" aria-hidden="true"></div>
+    <div id="scopeOverlay" aria-hidden="true">
+      <div class="scope-ring"></div>
+      <div class="scope-line scope-h"></div>
+      <div class="scope-line scope-v"></div>
+    </div>
+
+    <!-- ============================== HUD ============================== -->
+    <div id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-top-left">
+        <div class="stat-panel alive-panel">
+          <span class="eyebrow">ALIVE</span>
+          <strong id="aliveCount">13</strong>
+          <span class="alive-slash">/ 13</span>
+        </div>
+        <div class="stat-panel zone-panel">
+          <span id="zoneDot" class="zone-dot"></span>
+          <span id="zoneState" class="zone-label">ZONE 1</span>
+          <strong id="zoneTimer">00:40</strong>
+        </div>
+        <div class="stat-panel kills-panel">
+          <span class="eyebrow">KILLS</span>
+          <strong id="killCount">0</strong>
+        </div>
+      </div>
+
+      <div class="compass" id="compass">
+        <div class="compass-heading" id="compassHeading">N&nbsp;&nbsp;000°</div>
+        <div class="compass-window">
+          <div class="compass-strip" id="compassStrip"></div>
+          <div class="compass-center"></div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="minimap-shell">
+          <canvas id="minimap" width="440" height="440"></canvas>
+          <div class="minimap-corner tl"></div>
+          <div class="minimap-corner tr"></div>
+          <div class="minimap-corner bl"></div>
+          <div class="minimap-corner br"></div>
+          <div class="minimap-coords"><span id="gridCoords">GRID 00-00</span><span>ISLAND 6×6 KM</span></div>
+        </div>
+        <div id="killfeed" class="killfeed"></div>
+      </div>
+
+      <div class="crosshair" id="crosshair">
+        <i class="ch-dot"></i>
+        <i class="ch-top"></i>
+        <i class="ch-bottom"></i>
+        <i class="ch-left"></i>
+        <i class="ch-right"></i>
+      </div>
+      <div class="hitmarker" id="hitmarker">
+        <i></i><i></i><i></i><i></i>
+      </div>
+
+      <div class="interaction" id="interaction">
+        <span class="key">SPACE</span><span id="interactionText">CHUTE OPEN</span>
+      </div>
+
+      <div class="zone-warning" id="zoneWarning">
+        <div class="warning-icon">!</div>
+        <div>
+          <strong>OUTSIDE THE PLAY ZONE</strong>
+          <span>MOVE TO THE SAFE AREA — TAKING DAMAGE</span>
+        </div>
+      </div>
+
+      <div class="announce" id="announce">
+        <strong id="announceTitle">ZONE SHRINKING</strong>
+        <span id="announceSub">GET INSIDE THE BLUE CIRCLE</span>
+      </div>
+
+      <div class="heal-panel" id="healPanel">
+        <span>USING FIRST AID</span>
+        <div class="heal-track"><i id="healFill"></i></div>
+        <b id="healTime">3.0</b>
+      </div>
+
+      <div class="hud-bottom-left">
+        <div class="vitals">
+          <div class="vital-row">
+            <span class="vital-label">ARMOR</span>
+            <div class="vital-track armor-track"><i id="armorFill"></i></div>
+            <b id="armorValue">100</b>
+          </div>
+          <div class="vital-row">
+            <span class="vital-label">HEALTH</span>
+            <div class="vital-track health-track"><i id="healthFill"></i></div>
+            <b id="healthValue">100</b>
+          </div>
+        </div>
+        <div class="inventory">
+          <span class="inv-item"><span class="key small">H</span> FIRST AID <b id="medCount">3</b></span>
+          <span class="inv-item"><span class="key small">1</span><span class="key small">2</span> WEAPONS</span>
+          <span class="inv-item"><span class="key small">N</span> AUDIO</span>
+        </div>
+      </div>
+
+      <div class="weapon-hud">
+        <div class="weapon-title">
+          <span id="weaponType">ASSAULT RIFLE</span>
+          <strong id="weaponName">M416</strong>
+        </div>
+        <div class="ammo-counter">
+          <b id="ammoMag">30</b>
+          <span class="ammo-reserve">/ <span id="ammoReserve">150</span></span>
+        </div>
+        <div class="weapon-meta">
+          <span id="fireMode">AUTO</span>
+          <span class="meta-sep">•</span>
+          <span id="ammoType">5.56 MM</span>
+          <span class="mag-pips" id="magPips"></span>
+        </div>
+        <div class="reload-track" id="reloadTrack"><i id="reloadFill"></i></div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div class="map-hint"><span class="key small">M</span> MAP <span class="key small">ESC</span> PAUSE</div>
+        <div class="spectate" id="spectate">SPECTATING</div>
+      </div>
+
+      <div class="chute-panel" id="chutePanel">
+        <div class="chute-top">
+          <span>AUTO-DESCENT</span>
+          <strong id="altitude">32 M</strong>
+        </div>
+        <div class="chute-bar"><i id="chuteFill"></i></div>
+        <p>WASD TO STEER · LOOK WITH MOUSE</p>
+      </div>
+
+      <button id="muteBtn" class="icon-btn" title="Toggle audio (N)" aria-label="Toggle audio">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="muteWave" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/><path id="muteSlash" d="M4 4l16 16" style="display:none"/></svg>
+      </button>
+    </div>
+
+    <!-- ============================ BIG MAP ============================ -->
+    <div id="bigMapWrap" class="big-map-wrap hidden" aria-hidden="true">
+      <div class="big-map-frame">
+        <div class="big-map-head">
+          <div>
+            <span class="eyebrow">TACTICAL MAP</span>
+            <strong>ISLA VERDE // SECTOR 07</strong>
+          </div>
+          <span class="big-map-close">M TO CLOSE</span>
+        </div>
+        <canvas id="bigMap" width="900" height="900"></canvas>
+        <div class="big-map-legend">
+          <span><i class="lg-player"></i> YOU</span>
+          <span><i class="lg-zone"></i> PLAY ZONE</span>
+          <span><i class="lg-enemy"></i> CONTACT &lt; 50M</span>
+          <span><i class="lg-grid"></i> 1 KM GRID</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================ LOADING =========================== -->
+    <div id="loading" class="loading">
+      <div class="load-brand">
+        <span class="load-kicker">A WEB BATTLEGROUNDS EXPERIMENT</span>
+        <strong>ISLAND<span>DROP</span></strong>
+        <div class="load-track"><i id="loadFill"></i></div>
+        <span id="loadText" class="load-text">GENERATING ISLAND…</span>
+      </div>
+      <div class="load-footer">THREE.JS · ZERO ASSET DOWNLOADS · 100% PROCEDURAL</div>
+    </div>
+
+    <!-- ============================== MENU ============================ -->
+    <div id="menu" class="screen menu hidden">
+      <div class="menu-top">
+        <div class="brand-lockup">
+          <div class="brand-mark">ID</div>
+          <div>
+            <strong>ISLAND DROP</strong>
+            <span>WEB PROTOTYPE // v0.9</span>
+          </div>
+        </div>
+        <div class="menu-top-right">
+          <span class="server-status"><i></i> OFFLINE SOLO</span>
+          <span>12 HOSTILES</span>
+          <span>ISLA VERDE</span>
+        </div>
+      </div>
+
+      <div class="menu-content">
+        <div class="menu-main">
+          <div class="kicker"><i></i> FAN-MADE TACTICAL BATTLE ROYALE</div>
+          <h1><span>ISLAND</span><em>DROP</em></h1>
+          <p class="tagline">DROP IN. GEAR UP. <b>SURVIVE.</b></p>
+          <p class="lede">A complete first-person battle-royale loop in your browser. Parachute onto a procedural island, clear five compounds, and outlast the shrinking blue zone against 12 hostile operators.</p>
+
+          <div class="menu-actions">
+            <button id="deployBtn" class="deploy-btn">
+              <span class="deploy-icon">▼</span>
+              <span class="deploy-copy"><b>DEPLOY</b><small>ENTER THE ISLAND</small></span>
+              <span class="deploy-arrow">→</span>
+            </button>
+            <div class="menu-note">
+              <span>DESKTOP ONLY</span>
+              <span>MOUSE + KEYBOARD</span>
+              <span id="webglNote">WEBGL 2</span>
+            </div>
+          </div>
+
+          <div class="sensitivity-row">
+            <label for="menuSensitivity">LOOK SENSITIVITY <b id="menuSensValue">1.00</b></label>
+            <input id="menuSensitivity" type="range" min="0.35" max="2.5" step="0.05" value="1">
+          </div>
+        </div>
+
+        <aside class="briefing">
+          <div class="briefing-head">
+            <span>OPERATOR BRIEFING</span>
+            <b>SOLO / FPP</b>
+          </div>
+          <div class="briefing-body">
+            <div class="brief-row"><span class="brief-num">01</span><div><b>LAND</b><p>Use <kbd>WASD</kbd> to steer the chute. Touch down near a compound.</p></div></div>
+            <div class="brief-row"><span class="brief-num">02</span><div><b>ENGAGE</b><p><kbd>LMB</kbd> fire · <kbd>RMB</kbd> aim · <kbd>R</kbd> reload · <kbd>1</kbd>/<kbd>2</kbd> swap.</p></div></div>
+            <div class="brief-row"><span class="brief-num">03</span><div><b>SURVIVE</b><p>The blue zone shrinks. Stay inside. Tap <kbd>H</kbd> to heal, <kbd>M</kbd> for the map.</p></div></div>
+          </div>
+          <div class="briefing-controls">
+            <span><kbd>W A S D</kbd> MOVE</span>
+            <span><kbd>SHIFT</kbd> SPRINT</span>
+            <span><kbd>SPACE</kbd> JUMP</span>
+            <span><kbd>C</kbd> CROUCH</span>
+            <span><kbd>ESC</kbd> PAUSE</span>
+          </div>
+          <div class="briefing-footer">
+            <span>WIN CONDITION</span>
+            <strong>BE THE LAST OPERATOR STANDING</strong>
+          </div>
+        </aside>
+      </div>
+
+      <div class="menu-bottom">
+        <span>FAN-MADE DEMO — NOT AFFILIATED WITH PUBG CORPORATION</span>
+        <span>BUILT WITH HTML / CSS / JAVASCRIPT / THREE.JS</span>
+      </div>
+    </div>
+
+    <!-- ============================== PAUSE =========================== -->
+    <div id="pause" class="screen pause hidden">
+      <div class="pause-card">
+        <span class="kicker"><i></i> TACTICAL PAUSE</span>
+        <h2>HOLD<br><em>POSITION</em></h2>
+        <p>The island waits. Re-enter the fight when you're ready.</p>
+        <div class="pause-stats">
+          <div><span>KILLS</span><b id="pauseKills">0</b></div>
+          <div><span>ALIVE</span><b id="pauseAlive">13</b></div>
+          <div><span>SURVIVED</span><b id="pauseTime">00:00</b></div>
+        </div>
+        <button id="resumeBtn" class="deploy-btn compact"><span class="deploy-copy"><b>RESUME</b><small>BACK TO THE ISLAND</small></span><span class="deploy-arrow">→</span></button>
+        <div class="pause-settings">
+          <label for="pauseSensitivity">SENSITIVITY <b id="pauseSensValue">1.00</b></label>
+          <input id="pauseSensitivity" type="range" min="0.35" max="2.5" step="0.05" value="1">
+        </div>
+        <button id="quitBtn" class="text-btn">LEAVE MATCH</button>
+      </div>
+    </div>
+
+    <!-- =============================== END ============================ -->
+    <div id="endScreen" class="screen end hidden">
+      <div class="end-content">
+        <span id="endKicker" class="kicker"><i></i> MATCH COMPLETE</span>
+        <h2 id="endTitle">WINNER<br><em>WINNER</em><br>CHICKEN DINNER</h2>
+        <p id="endSub">Last operator standing. The island is yours.</p>
+        <div class="end-stats">
+          <div><span>PLACEMENT</span><b id="endPlace">#1</b></div>
+          <div><span>KILLS</span><b id="endKills">0</b></div>
+          <div><span>DAMAGE</span><b id="endDamage">0</b></div>
+          <div><span>SURVIVED</span><b id="endTime">00:00</b></div>
+        </div>
+        <div class="end-actions">
+          <button id="replayBtn" class="deploy-btn compact"><span class="deploy-copy"><b>DROP AGAIN</b><small>NEW MATCH</small></span><span class="deploy-arrow">↻</span></button>
+          <button id="menuBtn" class="text-btn">RETURN TO BRIEFING</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobileNotice" class="mobile-notice hidden">
+      <div class="mobile-card">
+        <div class="brand-mark">ID</div>
+        <h3>DESKTOP REQUIRED</h3>
+        <p>ISLAND DROP needs a keyboard, mouse and a WebGL-capable browser. Open this page on a desktop for the full experience.</p>
+        <button id="mobileClose" class="text-btn">VIEW ANYWAY</button>
+      </div>
+    </div>
+
+    <div id="fatal" class="fatal hidden">
+      <div>
+        <h2>WEBGL UNAVAILABLE</h2>
+        <p id="fatalText">Your browser could not start the 3D renderer. Try Chrome, Edge or Firefox with hardware acceleration enabled.</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
