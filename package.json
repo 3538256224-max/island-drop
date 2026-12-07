@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "description": "A PUBG-inspired first-person battle-royale demo built with HTML, CSS, JavaScript and Three.js.",
+  "homepage": "https://3538256224-max.github.io/island-drop/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/3538256224-max/island-drop.git"
+  },
   "scripts": {
     "start": "node serve.mjs",
     "dev": "node serve.mjs"
